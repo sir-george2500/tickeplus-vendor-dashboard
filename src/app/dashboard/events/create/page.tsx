@@ -21,25 +21,61 @@ import {
 import { Loader2, Plus, Trash2, Upload, ArrowLeft } from "lucide-react";
 
 // Validation schema
-const formSchema = z.object({
-  name: z.string().min(3, "Event name must be at least 3 characters"),
-  category: z.string().min(1, "Category is required"),
-  eventType: z.string().min(1, "Event type is required"),
-  startingTime: z.string().min(1, "Start time is required"),
-  endingTime: z.string().min(1, "End time is required"),
-  description: z.string().min(10, "Description must be at least 10 characters"),
-  location: z.string().min(3, "Location is required"),
-  tickets: z
-    .array(
-      z.object({
-        name: z.string().min(1, "Ticket name is required"),
-        price: z.number().min(0, "Price must be 0 or greater"),
-        quantity: z.number().min(1, "Quantity must be at least 1"),
-      })
-    )
-    .min(1, "At least one ticket type is required"),
-  isFeatured: z.boolean(),
-});
+const formSchema = z
+  .object({
+    name: z
+      .string()
+      .min(3, "Event name must be at least 3 characters")
+      .max(100, "Event name cannot exceed 100 characters"),
+    category: z.string().min(1, "Category is required"),
+    eventType: z.string().min(1, "Event type is required"),
+    startingTime: z
+      .string()
+      .min(1, "Start time is required")
+      .refine(
+        (val) => new Date(val) > new Date(),
+        "Start time must be in the future",
+      ),
+    endingTime: z.string().min(1, "End time is required"),
+    description: z
+      .string()
+      .min(10, "Description must be at least 10 characters")
+      .max(2000, "Description cannot exceed 2000 characters"),
+    location: z
+      .string()
+      .min(3, "Location is required")
+      .max(200, "Location cannot exceed 200 characters"),
+    tickets: z
+      .array(
+        z.object({
+          name: z
+            .string()
+            .min(1, "Ticket name is required")
+            .max(50, "Ticket name cannot exceed 50 characters"),
+          price: z
+            .number()
+            .min(0, "Price must be 0 or greater")
+            .max(100000, "Price cannot exceed 100,000"),
+          quantity: z
+            .number()
+            .int("Quantity must be a whole number")
+            .min(1, "Quantity must be at least 1")
+            .max(50000, "Quantity cannot exceed 50,000"),
+        }),
+      )
+      .min(1, "At least one ticket type is required"),
+    isFeatured: z.boolean(),
+  })
+  .refine(
+    (data) => {
+      if (!data.startingTime || !data.endingTime) return true;
+      return new Date(data.endingTime) > new Date(data.startingTime);
+    },
+    {
+      message: "End time must be after start time",
+      path: ["endingTime"],
+    },
+  );
 
 export default function CreateEventPage() {
   const router = useRouter();
@@ -53,6 +89,7 @@ export default function CreateEventPage() {
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
+    mode: "onChange",
     defaultValues: {
       name: "",
       category: "",
@@ -73,7 +110,7 @@ export default function CreateEventPage() {
 
   const handleImageChange = (
     e: React.ChangeEvent<HTMLInputElement>,
-    type: "image" | "banner"
+    type: "image" | "banner",
   ) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -110,21 +147,6 @@ export default function CreateEventPage() {
 
     if (!imageFile) {
       setError("Event image is required");
-      return;
-    }
-
-    // Validate dates
-    const startDate = new Date(values.startingTime);
-    const endDate = new Date(values.endingTime);
-    const now = new Date();
-
-    if (startDate < now) {
-      setError("Start time must be in the future");
-      return;
-    }
-
-    if (endDate <= startDate) {
-      setError("End time must be after start time");
       return;
     }
 
